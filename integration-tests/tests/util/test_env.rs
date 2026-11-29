@@ -56,9 +56,9 @@ use tokio::sync::{Semaphore, SemaphorePermit};
 use crate::util::{
     TestingError,
     config::{
-        CDA_CONFIG_FILE, CDA_FLASH_DIR, CDA_HTTP_PORT, CDA_STORAGE_DIR, ECU_SIM_CONTROL_PORT,
-        cda_test_config, cda_test_config_can, cda_test_config_mixed, container_config_toml,
-        flash_files_host_dir,
+        CDA_CONFIG_FILE, CDA_DATABASES_DIR, CDA_FLASH_DIR, CDA_HTTP_PORT, CDA_STORAGE_DIR,
+        ECU_SIM_CONTROL_PORT, cda_test_config, cda_test_config_can, cda_test_config_mixed,
+        container_config_toml, flash_files_host_dir,
     },
     ecusim::{self, EcuSim, Recorder},
     endpoints::APPS_SOVD2UDS_DATA_NETWORKSTRUCTURE,
@@ -241,14 +241,35 @@ impl TestEnv {
     /// ready; the environment then has no CDA running. Also if the lease runs
     /// the CDA [without a configuration](TestEnvBuilder::with_read_only_rootfs).
     pub(crate) async fn replace_cda(&mut self, config: &Configuration) -> Result<(), TestingError> {
+        self.replace_cda_with_databases(config, CDA_DATABASES_DIR)
+            .await
+    }
+
+    /// Like [`Self::replace_cda`], but the new CDA loads the databases in
+    /// `databases_dir`, a directory of the test databases mounted at
+    /// [`CDA_DATABASES_DIR`].
+    ///
+    /// # Errors
+    /// See [`Self::replace_cda`].
+    pub(crate) async fn replace_cda_with_databases(
+        &mut self,
+        config: &Configuration,
+        databases_dir: &str,
+    ) -> Result<(), TestingError> {
         if self.read_only_rootfs {
             return Err(TestingError::SetupError(
                 "a CDA on a read-only root filesystem runs without a configuration".to_owned(),
             ));
         }
         let toml = self.spec.cda_config_toml(config)?;
-        self.start_cda(CdaSetup::Configured { toml }, config.clone())
-            .await
+        self.start_cda(
+            CdaSetup::Configured {
+                toml,
+                databases_dir: databases_dir.to_owned(),
+            },
+            config.clone(),
+        )
+        .await
     }
 
     /// Replaces the CDA with a new one, set up as `setup`. `config` becomes
@@ -1281,8 +1302,9 @@ enum CdaSetup {
     /// A writable root filesystem, `toml` as the configuration file, and an
     /// empty volume as the storage at [`CDA_STORAGE_DIR`]. Unlike a tmpfs, the
     /// volume keeps the storage when the container is stopped, see
-    /// [`TestEnv::restart_cda`].
-    Configured { toml: String },
+    /// [`TestEnv::restart_cda`]. The CDA loads the databases in
+    /// `databases_dir`.
+    Configured { toml: String, databases_dir: String },
     /// A read-only root filesystem, which also holds the storage, and no
     /// configuration, see [`TestEnvBuilder::with_read_only_rootfs`].
     ReadOnly,
@@ -1309,7 +1331,11 @@ async fn start_cda(
             // uploads into `/`, which Docker rejects for a read-only one, even when
             // the file would end up in a volume. A read-only CDA runs without one.
             Ok(match setup {
-                CdaSetup::Configured { toml } => cda
+                CdaSetup::Configured {
+                    toml,
+                    databases_dir,
+                } => cda
+                    .with_cmd(["--databases-dir".to_owned(), databases_dir])
                     .with_copy_to(CDA_CONFIG_FILE, toml.into_bytes())
                     .with_env_var("CDA_CONFIG_FILE", CDA_CONFIG_FILE)
                     .with_mount(Mount::volume_mount("", CDA_STORAGE_DIR)),

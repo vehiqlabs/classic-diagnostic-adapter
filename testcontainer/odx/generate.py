@@ -10,10 +10,16 @@
 # SPDX-License-Identifier: Apache-2.0
 
 
+import os
+
 import odxtools
 from authentication import add_authentication_services
 from communication_control import add_communication_control_services
-from comparams import generate_comparam_refs, generate_minimal_comparam_refs
+from comparams import (
+    generate_comparam_refs,
+    generate_kline_comparam_refs,
+    generate_minimal_comparam_refs,
+)
 from dtc_services import (
     add_dtc_clear_services,
     add_dtc_clear_user_memory_service,
@@ -500,6 +506,94 @@ generate_for_ecu_minimal_comparams(
     logical_address=0x5000,
     variants=[("App_0101", 0x000501)],
     protocol_snref="DMC_DoIP",
+)
+
+
+def generate_for_kline_ecu(
+    ecu_name: str,
+    physical_target_address: int,
+    functional_target_address: int,
+    tester_source_address: int,
+    baud_rate: int,
+):
+    """Generate an ECU database whose only protocol is KWP2000 over K-Line.
+
+    It carries the K-Line addressing comparams and no DoIP or CAN ones. It is
+    written to kline/, because the integration environments wait for every
+    ECU in this directory to come online, and no transport reaches it yet.
+    """
+    print(f"Generating (K-Line) for {ecu_name}")
+    protocol_snref = "KWP2000_KLine"
+    database = Database()
+    database.short_name = ecu_name
+
+    for odx_filename in (
+        "base/ISO_14230_2.odx-cs",
+        "base/ISO_14230_3_on_ISO_14230_2.odx-c",
+        f"base/{protocol_snref}.odx-d",
+    ):
+        database.add_odx_file(odx_filename)
+
+    database.refresh()
+
+    doc_frags = (OdxDocFragment(ecu_name, DocType.CONTAINER),)
+
+    dlc = DiagLayerContainer(
+        odx_id=OdxLinkId(f"DLC.{ecu_name}", doc_fragments=doc_frags),
+        short_name=ecu_name,
+    )
+    add_admin_data(dlc)
+    add_company_datas(dlc)
+    add_additional_audiences(dlc)
+
+    base_variant = BaseVariantRaw(
+        odx_id=OdxLinkId(local_id=f"BV.{ecu_name}", doc_fragments=doc_frags),
+        short_name=ecu_name,
+        comparam_refs=generate_kline_comparam_refs(
+            database=database,
+            physical_target_address=physical_target_address,
+            functional_target_address=functional_target_address,
+            tester_source_address=tester_source_address,
+            baud_rate=baud_rate,
+            protocol_snref=protocol_snref,
+        ),
+        variant_type=DiagLayerType.BASE_VARIANT,
+        parent_refs=[
+            ParentRef(
+                layer_ref=ref(
+                    OdxLinkId(
+                        local_id=f"PROTO.{protocol_snref}",
+                        doc_fragments=(
+                            OdxDocFragment(doc_name=protocol_snref, doc_type=DocType.CONTAINER),
+                        ),
+                    )
+                )
+            ),
+        ],
+        diag_data_dictionary_spec=DiagDataDictionarySpec(),
+    )
+
+    add_functional_classes(base_variant)
+    add_common_units(base_variant)
+    add_common_datatypes(base_variant)
+    add_state_charts(base_variant)
+    add_common_diag_comms(base_variant)
+
+    dlc.base_variants.append(BaseVariant(diag_layer_raw=base_variant))
+    database.diag_layer_containers.append(dlc)
+    database.refresh()
+    os.makedirs("kline", exist_ok=True)
+    odxtools.write_pdx_file(f"kline/{ecu_name}.pdx", database)
+
+
+# SPDO6000 - Speedometer, a K-Line ECU.
+# Its addressing comes from the K-Line comparams only.
+generate_for_kline_ecu(
+    ecu_name="SPDO6000",
+    physical_target_address=0x60,
+    functional_target_address=0x33,
+    tester_source_address=0xF1,
+    baud_rate=10400,
 )
 
 generate_functional_groups("functional_groups.pdx")

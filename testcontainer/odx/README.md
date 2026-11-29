@@ -23,6 +23,20 @@ SPDX-License-Identifier: Apache-2.0
 - HOVR4000 (Gateway "Hover Conversion" — per-ECU protocol override test, uses DMC_DoIP)
 - JGWT5000 (Gateway "Jigowatt Power Regulator" — one non-default protocol in DB with `ignore_protocol` enabled, exercises `into_db_protocol` fallback path)
 
+## K-Line ECU
+
+SPDO6000 ("Speedometer") in `kline/` uses KWP2000 over K-Line as its only protocol
+(`KWP2000_KLine`). Its addressing comes from the K-Line communication parameters
+`CP_PhysReqTargetAddr`, `CP_FuncReqTargetAddr`, `CP_TesterSourceAddress` and `CP_Baudrate`.
+It lives in its own directory because the integration environments load `testcontainer/odx/`
+and wait for every ECU in it to come online, which no transport can do for this ECU yet. It
+needs the per-ECU protocol override:
+
+```toml
+[ecu.SPDO6000]
+protocol = "KWP2000_KLine"
+```
+
 ## Minimal comparam ECUs
 
 TMCC3000, HOVR4000 and JGWT5000 are generated with minimal communication parameters

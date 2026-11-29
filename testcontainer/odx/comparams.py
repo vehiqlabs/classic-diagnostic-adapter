@@ -145,3 +145,28 @@ def generate_minimal_comparam_refs(
     )
 
     return refs
+
+
+def generate_kline_comparam_refs(
+    database: Database,
+    physical_target_address: int,
+    functional_target_address: int,
+    tester_source_address: int,
+    baud_rate: int,
+    protocol_snref: str,
+) -> list[ComparamInstance]:
+    """Generate the K-Line addressing comparam refs of an ECU."""
+    kline = database.comparam_subsets.get("ISO_14230_2").comparams
+    return [
+        ComparamInstance(
+            value=str(value),
+            spec_ref=ref(kline[name]),
+            protocol_snref=protocol_snref,
+        )
+        for name, value in (
+            ("CP_PhysReqTargetAddr", physical_target_address),
+            ("CP_FuncReqTargetAddr", functional_target_address),
+            ("CP_TesterSourceAddress", tester_source_address),
+            ("CP_Baudrate", baud_rate),
+        )
+    ]

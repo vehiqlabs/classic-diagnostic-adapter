@@ -40,6 +40,9 @@ pub(crate) const ECU_HOVR4000: &str = "hovr4000";
 pub(crate) const ECU_JGWT5000: &str = "jgwt5000";
 /// An ECU ecu-sim serves without a database, only reachable over CAN.
 pub(crate) const ECU_TMC1001: &str = "tmc1001";
+/// The K-Line ECU, whose database is in its own directory, see
+/// [`CDA_KLINE_DATABASES_DIR`](crate::util::config::CDA_KLINE_DATABASES_DIR).
+pub(crate) const ECU_SPDO6000: &str = "spdo6000";
 
 /// The components of the vehicle.
 const COMPONENTS: &str = "components";
@@ -50,6 +53,7 @@ pub(crate) const COMPONENTS_FSNR2000_BASE: &str = formatcp!("{}/{}", COMPONENTS,
 pub(crate) const COMPONENTS_TMCC3000_BASE: &str = formatcp!("{}/{}", COMPONENTS, ECU_TMCC3000);
 pub(crate) const COMPONENTS_HOVR4000_BASE: &str = formatcp!("{}/{}", COMPONENTS, ECU_HOVR4000);
 pub(crate) const COMPONENTS_JGWT5000_BASE: &str = formatcp!("{}/{}", COMPONENTS, ECU_JGWT5000);
+pub(crate) const COMPONENTS_SPDO6000_BASE: &str = formatcp!("{}/{}", COMPONENTS, ECU_SPDO6000);
 
 /// The data resources of FLXC1000.
 pub(crate) const COMPONENTS_FLXC1000_DATA: &str = formatcp!("{}/data", COMPONENTS_FLXC1000_BASE);

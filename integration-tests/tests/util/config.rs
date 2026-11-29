@@ -28,6 +28,7 @@ use cda_interfaces::{
     lock_config::LockConfig,
 };
 use cda_tracing::LoggingConfig;
+use const_format::formatcp;
 use opensovd_cda_lib::config::configfile::{
     CanAddressingMode, CanConfig, CanEcuMapping, Configuration, DatabaseConfig, EcuComParams,
     EcuConfig, RuntimeUpdateConfig, ServerConfig, ServerTransport, StrictConfig, TransportOverride,
@@ -37,7 +38,8 @@ use opensovd_cda_lib::config::configfile::{
 use crate::util::{
     TestingError,
     endpoints::{
-        ECU_FLXC1000, ECU_FSNR2000, ECU_HOVR4000, ECU_JGWT5000, ECU_TMC1001, ECU_TMCC3000,
+        ECU_FLXC1000, ECU_FSNR2000, ECU_HOVR4000, ECU_JGWT5000, ECU_SPDO6000, ECU_TMC1001,
+        ECU_TMCC3000,
     },
 };
 
@@ -45,6 +47,10 @@ use crate::util::{
 pub(crate) const CDA_HTTP_PORT: u16 = 20002;
 /// Where the test databases are mounted inside the CDA container, read-only.
 pub(crate) const CDA_DATABASES_DIR: &str = "/app/odx";
+/// The database of the K-Line ECU inside the CDA container. It is kept apart,
+/// because no transport reaches a K-Line ECU yet, while the environments wait
+/// for every ECU in [`CDA_DATABASES_DIR`] to come online.
+pub(crate) const CDA_KLINE_DATABASES_DIR: &str = formatcp!("{}/kline", CDA_DATABASES_DIR);
 /// Port of the ecu-sim control API inside its container.
 pub(crate) const ECU_SIM_CONTROL_PORT: u16 = 8181;
 /// Port of the socketcand daemon that fronts the shared (v)can bus. CDA and the
@@ -109,6 +115,23 @@ pub(crate) fn cda_test_config_mixed(
     .collect();
     config.can = Some(test_can_config(pins));
     Ok(config)
+}
+
+/// `config` changed to run the CDA with only the K-Line ECU database of
+/// [`CDA_KLINE_DATABASES_DIR`], over `DoIP` alone: no transport reaches a K-Line
+/// ECU yet, and a `[can]` section that addresses none of the loaded ECUs fails
+/// the CAN setup.
+pub(crate) fn kline_test_config(mut config: Configuration) -> Configuration {
+    enable_doip(&mut config);
+    config.can = None;
+    config.ecu = HashMap::from_iter([(
+        ECU_SPDO6000.to_owned(),
+        EcuConfig {
+            protocol: Some("KWP2000_KLine".to_owned()),
+            ..EcuConfig::default()
+        },
+    )]);
+    config
 }
 
 /// The configuration the CDA runs with inside its container, for the
